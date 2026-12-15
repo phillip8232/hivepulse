@@ -1,0 +1,1362 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HivePulse — Open-Source Commercial Pollination &amp; Hive Telemetry</title>
+    <meta
+      name="description"
+      content="Self-hosted, hardware-agnostic hive telemetry API and orchard pollination audit dashboard built on Cloudflare Workers, Hono, and D1."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f9f7f2;
+        --card: #ffffff;
+        --surface: #f3efe5;
+        --border: #e5e0d5;
+        --ink: #1d241e;
+        --muted: #5a655c;
+        --subtle: #78837a;
+        --forest: #1c3a2b;
+        --forest-hover: #254d39;
+        --forest-soft: #eaf2ec;
+        --amber: #d98218;
+        --amber-soft: #fdf3e3;
+        --crimson: #c23b22;
+        --crimson-soft: #fceae6;
+        --code-bg: #18201b;
+        --code-ink: #e8f1eb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1, h2, h3, .serif {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-weight: 400;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+      }
+
+      code, pre, .mono {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      a {
+        color: var(--forest);
+      }
+
+      /* Static Demo Notice Banner */
+      .static-banner {
+        background: var(--forest);
+        color: #f4f1e8;
+        font-size: 0.8125rem;
+        padding: 0.6rem 1.25rem;
+        text-align: center;
+      }
+
+      .static-banner strong {
+        color: #f4b63d;
+        font-weight: 600;
+      }
+
+      /* Top Header */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: rgba(249, 247, 242, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0.85rem 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        text-decoration: none;
+        color: var(--ink);
+      }
+
+      .brand-mark {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: var(--forest);
+        display: grid;
+        place-items: center;
+        color: #f4b63d;
+        flex-shrink: 0;
+      }
+
+      .brand-title {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-size: 1.65rem;
+        line-height: 1;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .badge-forest {
+        background: var(--forest-soft);
+        color: var(--forest);
+      }
+
+      .badge-amber {
+        background: var(--amber-soft);
+        color: #9e5c0a;
+      }
+
+      .badge-crimson {
+        background: var(--crimson-soft);
+        color: #a82c16;
+      }
+
+      .nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 1rem;
+        border-radius: 10px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .btn-primary {
+        background: var(--forest);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: var(--forest-hover);
+      }
+
+      .btn-outline {
+        background: var(--card);
+        color: var(--ink);
+        border-color: var(--border);
+      }
+
+      .btn-outline:hover {
+        background: var(--surface);
+      }
+
+      .btn-kofi {
+        background: var(--amber);
+        color: #ffffff;
+        border-color: #c47212;
+      }
+
+      .btn-kofi:hover {
+        background: #be6f12;
+      }
+
+      /* Hero */
+      .hero {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 3.5rem 1.5rem 2.5rem;
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 2.5rem;
+        align-items: center;
+      }
+
+      @media (max-width: 920px) {
+        .hero {
+          grid-template-columns: 1fr;
+          padding-top: 2.25rem;
+        }
+      }
+
+      .hero h1 {
+        font-size: clamp(2.6rem, 5vw, 3.8rem);
+        margin: 0.8rem 0 1rem;
+        color: var(--ink);
+      }
+
+      .hero p.lead {
+        font-size: 1.08rem;
+        color: var(--muted);
+        max-width: 58ch;
+        margin: 0 0 1.5rem;
+      }
+
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .hero-meta span strong {
+        color: var(--ink);
+      }
+
+      /* Static Preview Card */
+      .preview-shell {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 12px 32px rgba(28, 58, 43, 0.06);
+      }
+
+      .preview-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.7rem 1rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        font-size: 0.75rem;
+      }
+
+      .preview-dots {
+        display: flex;
+        gap: 5px;
+      }
+
+      .preview-dots i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #cfc8b8;
+        display: block;
+      }
+
+      .preview-tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0.7rem 1rem 0;
+        border-bottom: 1px solid var(--border);
+        background: #fcfbf8;
+      }
+
+      .preview-tab {
+        border: none;
+        background: transparent;
+        padding: 0.45rem 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .preview-tab.active {
+        color: var(--forest);
+        border-bottom-color: var(--forest);
+      }
+
+      .preview-body {
+        padding: 1.15rem;
+      }
+
+      .mini-kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.6rem;
+        margin-bottom: 0.9rem;
+      }
+
+      .mini-kpi {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.65rem;
+      }
+
+      .mini-kpi-label {
+        font-size: 0.68rem;
+        color: var(--muted);
+      }
+
+      .mini-kpi-val {
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+
+      .mini-alert {
+        border-radius: 10px;
+        padding: 0.65rem 0.8rem;
+        font-size: 0.76rem;
+        margin-bottom: 0.55rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .mini-alert.crit {
+        background: #fff6f4;
+        border: 1px solid #f1c1b8;
+      }
+
+      .mini-alert.warn {
+        background: #fffbf2;
+        border: 1px solid #f0dbb2;
+      }
+
+      /* Documentation Layout */
+      .docs-wrap {
+        max-width: 1200px;
+        margin: 1rem auto 4rem;
+        padding: 0 1.5rem;
+        display: grid;
+        grid-template-columns: 245px 1fr;
+        gap: 2.5rem;
+        align-items: start;
+      }
+
+      @media (max-width: 920px) {
+        .docs-wrap {
+          grid-template-columns: 1fr;
+        }
+        .toc {
+          position: static !important;
+        }
+      }
+
+      .toc {
+        position: sticky;
+        top: 5.2rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.15rem;
+      }
+
+      .toc-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--subtle);
+        margin-bottom: 0.75rem;
+      }
+
+      .toc a {
+        display: block;
+        padding: 0.38rem 0.6rem;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        color: var(--muted);
+        text-decoration: none;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .toc a:hover,
+      .toc a.active {
+        background: var(--forest-soft);
+        color: var(--forest);
+        font-weight: 600;
+      }
+
+      .doc-content {
+        min-width: 0;
+      }
+
+      .doc-section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 2rem;
+        margin-bottom: 1.5rem;
+      }
+
+      @media (max-width: 640px) {
+        .doc-section {
+          padding: 1.35rem;
+        }
+      }
+
+      .doc-section h2 {
+        font-size: 2rem;
+        margin: 0 0 0.5rem;
+        color: var(--ink);
+      }
+
+      .doc-section h3 {
+        font-family: "DM Sans", sans-serif;
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 1.5rem 0 0.5rem;
+        color: var(--ink);
+      }
+
+      .section-kicker {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--amber);
+        margin-bottom: 0.35rem;
+      }
+
+      .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin-top: 1.25rem;
+      }
+
+      @media (max-width: 640px) {
+        .feature-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .feature-box {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+      }
+
+      .feature-box h4 {
+        margin: 0 0 0.3rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--forest);
+      }
+
+      .feature-box p {
+        margin: 0;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      /* Code blocks with copy button */
+      .code-block {
+        position: relative;
+        margin: 0.85rem 0 1.25rem;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--code-bg);
+        border: 1px solid #2a362f;
+      }
+
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.45rem 0.85rem;
+        background: #202b24;
+        border-bottom: 1px solid #2d3b32;
+        font-size: 0.72rem;
+        color: #9cb2a4;
+      }
+
+      .copy-btn {
+        background: #2c3c32;
+        color: #e8f1eb;
+        border: 1px solid #3c5044;
+        border-radius: 6px;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.72rem;
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        background: #394e41;
+      }
+
+      pre {
+        margin: 0;
+        padding: 1rem;
+        overflow-x: auto;
+        font-size: 0.8rem;
+        line-height: 1.55;
+        color: var(--code-ink);
+      }
+
+      p code, li code, td code {
+        background: var(--surface);
+        padding: 0.12rem 0.38rem;
+        border-radius: 5px;
+        font-size: 0.82em;
+        color: var(--forest);
+      }
+
+      /* Callouts */
+      .callout {
+        border-radius: 12px;
+        padding: 0.95rem 1.1rem;
+        margin: 1rem 0;
+        font-size: 0.88rem;
+      }
+
+      .callout-amber {
+        background: #fdf6e7;
+        border: 1px solid #ebc98a;
+        color: #6b4108;
+      }
+
+      .callout-forest {
+        background: var(--forest-soft);
+        border: 1px solid #bdd9c6;
+        color: #183d28;
+      }
+
+      /* Steps */
+      .step-row {
+        display: flex;
+        gap: 0.9rem;
+        margin-top: 1.25rem;
+      }
+
+      .step-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--forest);
+        color: #fff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+
+      .step-body {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .step-body h3 {
+        margin-top: 0;
+      }
+
+      /* Tables */
+      .table-wrap {
+        overflow-x: auto;
+        margin: 1rem 0;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+
+      th, td {
+        text-align: left;
+        padding: 0.65rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--subtle);
+        background: #fcfbf8;
+      }
+
+      /* Hardware switcher */
+      .hw-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 1rem 0;
+      }
+
+      .hw-tab {
+        padding: 0.45rem 0.85rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .hw-tab.active {
+        background: var(--forest);
+        color: #ffffff;
+        border-color: var(--forest);
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 2rem 1.5rem;
+        text-align: center;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="static-banner">
+      <strong>Static GitHub Pages Guide:</strong> This page does not run a live backend or store hive data — it is the complete self-hosting guide so you can deploy your own private HivePulse instance for free on Cloudflare Workers + D1.
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            </svg>
+          </span>
+          <span>
+            <span class="brand-title">HivePulse</span>
+            <span class="badge badge-forest" style="margin-left: 6px; vertical-align: middle;">MIT Open Source</span>
+          </span>
+        </a>
+
+        <div class="nav-actions">
+          <a class="btn btn-outline" href="#self-hosting">Deploy Guide</a>
+          <a class="btn btn-outline" href="#hardware">Connect Sensors</a>
+          <a class="btn btn-kofi" href="https://ko-fi.com/phillip8232" target="_blank" rel="noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+              <path d="M10 11.5c-.6-.8-2-.6-2 .5 0 1.2 2 2.5 2 2.5s2-1.3 2-2.5c0-1.1-1.4-1.3-2-.5Z" fill="currentColor" stroke="none" />
+            </svg>
+            Support on Ko-fi
+          </a>
+          <a class="btn btn-primary" href="https://github.com/phillip8232/hivepulse" target="_blank" rel="noreferrer">
+            View on GitHub
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO -->
+    <section id="top" class="hero">
+      <div>
+        <span class="badge badge-amber">Commercial Pollination &amp; Hive Telemetry</span>
+        <h1>Self-hosted hive biology &amp; orchard pollination telemetry.</h1>
+        <p class="lead">
+          Turn raw scale weights, brood-nest temperatures, and local weather into nectar flow metrics, swarm &amp; chilled-brood alerts, Varroa mite forecasts, and grower-ready Proof-of-Service bloom reports — running privately on your own Cloudflare account with zero subscription fees.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+          <a class="btn btn-primary" href="#self-hosting">Self-Host on Cloudflare (5 min)</a>
+          <a class="btn btn-outline" href="#local-setup">Run Locally First</a>
+        </div>
+        <div class="hero-meta">
+          <span><strong>Stack:</strong> Cloudflare Workers · Hono · D1 · React</span>
+          <span><strong>Weather:</strong> Open-Meteo (Free, no key)</span>
+          <span><strong>Sensors:</strong> BroodMinder · LoRaWAN · ESP32 · CSV</span>
+        </div>
+      </div>
+
+      <!-- Static Preview Card (Clearly Illustrative) -->
+      <div class="preview-shell" aria-label="Static illustrative preview of HivePulse dashboard">
+        <div class="preview-bar">
+          <span class="preview-dots"><i></i><i></i><i></i></span>
+          <span class="mono" style="color: var(--subtle);">your-apiary.workers.dev</span>
+          <span class="badge badge-amber">Static Preview</span>
+        </div>
+
+        <div class="preview-tabs" role="tablist">
+          <button class="preview-tab active" data-preview="health">Hive Health</button>
+          <button class="preview-tab" data-preview="bloom">Bloom Report</button>
+          <button class="preview-tab" data-preview="ingest">Webhook JSON</button>
+        </div>
+
+        <div class="preview-body">
+          <div data-preview-panel="health">
+            <div class="mini-kpis">
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Fleet Health</div>
+                <div class="mini-kpi-val mono" style="color: var(--forest);">86%</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Nectar Flow</div>
+                <div class="mini-kpi-val mono" style="color: var(--forest);">+0.58 kg/d</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Active Alerts</div>
+                <div class="mini-kpi-val mono" style="color: var(--crimson);">2 crit</div>
+              </div>
+            </div>
+
+            <div class="mini-alert crit">
+              <div>
+                <strong class="mono">HIVE-AV-03</strong> — Chilled brood / possible queen loss
+                <div style="color: var(--muted); font-size: 0.7rem;">24h brood avg 29.8°C (healthy: 33.5–36.5°C)</div>
+              </div>
+              <span class="badge badge-crimson">Critical</span>
+            </div>
+
+            <div class="mini-alert warn">
+              <div>
+                <strong class="mono">HIVE-AL-03</strong> — Suspected swarm departure
+                <div style="color: var(--muted); font-size: 0.7rem;">Rapid −1.95 kg drop in 3h without recovery</div>
+              </div>
+              <span class="badge badge-amber">Warning</span>
+            </div>
+
+            <svg viewBox="0 0 360 92" style="width: 100%; height: 88px; margin-top: 0.4rem;">
+              <text x="2" y="12" font-size="9.5" fill="#1c5c3a" font-family="JetBrains Mono">33.5–36.5°C optimal brood band</text>
+              <rect x="0" y="19" width="360" height="24" fill="#2e7d52" fill-opacity="0.13" rx="4" />
+              <path d="M 8 31 L 58 30 L 110 32 L 165 29 L 218 33 L 265 46 L 310 62 L 352 74" fill="none" stroke="#d98218" stroke-width="2.4" stroke-linejoin="round" />
+              <circle cx="310" cy="62" r="3.5" fill="#c23b22" />
+              <circle cx="352" cy="74" r="3.5" fill="#c23b22" />
+            </svg>
+          </div>
+
+          <div data-preview-panel="bloom" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.75rem;">
+              <div>
+                <div style="font-size: 0.7rem; color: var(--amber); font-weight: 700; text-transform: uppercase;">Proof-of-Service Audit</div>
+                <div style="font-weight: 700; font-size: 0.95rem;">Sunraysia Almond Block 4B</div>
+                <div style="font-size: 0.74rem; color: var(--muted);">Murray Valley Orchards · Live Open-Meteo Grid</div>
+              </div>
+              <span class="badge badge-forest">Verified Strong</span>
+            </div>
+            <div class="mini-kpis">
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Eff. Flight Hrs</div>
+                <div class="mini-kpi-val mono" style="color: var(--forest);">94.2 h</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Avg Strength</div>
+                <div class="mini-kpi-val mono">9.0 fr</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="mini-kpi-label">Contract</div>
+                <div class="mini-kpi-val mono" style="color: var(--amber);">$980</div>
+              </div>
+            </div>
+            <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.5rem;">
+              Includes daily flight-window bar charts, colony strength roster, and print-to-PDF grower styling.
+            </div>
+          </div>
+
+          <div data-preview-panel="ingest" class="hidden">
+            <pre style="border-radius: 10px; font-size: 0.72rem; padding: 0.85rem; background: var(--code-bg); color: var(--code-ink);">POST /api/v1/ingest
+X-API-Key: hp_live_9f3a...
+
+{
+  "hive_id": "HIVE-AL-01",
+  "weight_kg": 44.8,
+  "brood_temp_c": 35.1,
+  "ambient_temp_c": 23.4,
+  "humidity_pct": 55.0
+}</pre>
+            <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.5rem;">
+              Immediately persists to D1 SQLite and returns live health score + biological alerts.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DOCUMENTATION -->
+    <div class="docs-wrap">
+      <aside class="toc" aria-label="Documentation table of contents">
+        <div class="toc-title">Setup &amp; Docs Guide</div>
+        <a href="#overview">1. Overview &amp; Capabilities</a>
+        <a href="#architecture">2. Architecture &amp; Free Tier</a>
+        <a href="#local-setup">3. Run Locally (2 Min)</a>
+        <a href="#self-hosting">4. Self-Host on Cloudflare</a>
+        <a href="#hardware">5. Connect Hive Hardware</a>
+        <a href="#biology">6. Biological Models</a>
+        <a href="#api-reference">7. REST API Reference</a>
+        <a href="#bloom-reports">8. Grower PDF Reports</a>
+        <a href="#faq">9. Troubleshooting &amp; FAQ</a>
+      </aside>
+
+      <main class="doc-content">
+        <!-- 1. OVERVIEW -->
+        <section id="overview" class="doc-section">
+          <div class="section-kicker">01 · Overview</div>
+          <h2>Why Self-Host HivePulse?</h2>
+          <p>
+            Commercial pollination runs on tight biological margins, yet beekeepers are usually forced to choose between expensive proprietary sensor subscriptions or messy spreadsheets. HivePulse is an MIT-licensed, single-command Cloudflare Worker + D1 application you deploy under your own account so you own 100% of your yard coordinates, contract rates, and hive telemetry.
+          </p>
+
+          <div class="feature-grid">
+            <div class="feature-box">
+              <h4>Hardware-Agnostic Ingest</h4>
+              <p>Upload BroodMinder CSVs (auto-converts lbs &amp; °F), generic CSV logs, or stream live JSON webhooks from LoRaWAN / TTN / ESP32 scales.</p>
+            </div>
+            <div class="feature-box">
+              <h4>Real-Time Colony Biology</h4>
+              <p>Detects chilled brood / queen loss, daytime swarm departures, major theft/knockdown drops, nectar dearth, and rising Varroa mite loads.</p>
+            </div>
+            <div class="feature-box">
+              <h4>Orchard Bloom Audit PDFs</h4>
+              <p>Pulls live Open-Meteo weather per yard GPS pin to compute Effective Pollination Flight Hours and print grower-ready proof-of-service reports.</p>
+            </div>
+            <div class="feature-box">
+              <h4>Zero Server Maintenance</h4>
+              <p>Runs serverlessly on Cloudflare Workers + D1 SQLite with built-in SHA-256 hashed API keys and structured observability logs.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ARCHITECTURE -->
+        <section id="architecture" class="doc-section">
+          <div class="section-kicker">02 · Architecture</div>
+          <h2>How It Works Under the Hood</h2>
+          <p>
+            HivePulse ships as a single unified TypeScript codebase: a <strong>Hono REST API</strong> and a <strong>React + Vite + Leaflet dashboard</strong> deployed together to Cloudflare Workers with Static Assets and a Cloudflare D1 SQLite database.
+          </p>
+
+          <div class="code-block">
+            <div class="code-head"><span>System Data Flow</span></div>
+            <pre>BroodMinder CSV / LoRaWAN Webhook / DIY ESP32
+        │  (POST /api/v1/ingest or /api/v1/ingest/csv)
+        ▼
+Cloudflare Worker (Hono API + Biology Engine) ◀──── Open-Meteo Weather API (free, no key)
+        │
+        ├──▶ Cloudflare D1 SQLite (yards, hives, telemetry, api_keys)
+        └──▶ Static React SPA (Hive Health, Leaflet Yard Map, Printable Bloom Audits)</pre>
+          </div>
+
+          <div class="callout callout-forest">
+            <strong>Typical Hosting Cost ($0/mo for most apiaries):</strong> Cloudflare's free tier includes 100,000 Worker requests/day and 5 million D1 row reads + 100,000 D1 row writes/day. Even 200 sentinel hives reporting every hour is only ~4,800 writes/day — comfortably free.
+          </div>
+        </section>
+
+        <!-- 3. LOCAL SETUP -->
+        <section id="local-setup" class="doc-section">
+          <div class="section-kicker">03 · Local Development</div>
+          <h2>Run Locally in 2 Minutes</h2>
+          <p>
+            Test the entire API, local SQLite D1 database, interactive map, and BroodMinder CSV uploader on your laptop before deploying anything to the cloud.
+          </p>
+
+          <h3>Prerequisites</h3>
+          <ul>
+            <li><strong>Node.js 22.18+</strong> and <strong>npm 10+</strong> (verify with <code>node -v</code>)</li>
+            <li><strong>Git</strong></li>
+          </ul>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>bash — Clone, install &amp; run locally</span>
+              <button class="copy-btn" data-copy>Copy</button>
+            </div>
+            <pre>git clone https://github.com/phillip8232/hivepulse.git
+cd hivepulse
+npm install
+npm run dev</pre>
+          </div>
+
+          <p>
+            Open <code>http://localhost:5173/</code>. On first request, HivePulse automatically creates the local D1 tables and seeds a realistic demo dataset (<strong>3 orchard yards</strong>, <strong>9 sentinel hives</strong>, and <strong>720 readings</strong>) so you can explore alerts, charts, and bloom reports right away.
+          </p>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>bash — Run tests, typecheck &amp; build</span>
+              <button class="copy-btn" data-copy>Copy</button>
+            </div>
+            <pre>npm run typecheck   # Strict TypeScript checks across client, worker, and shared analytics
+npm test            # Vitest suite for brood/swarm/Varroa models &amp; BroodMinder CSV parser
+npm run build       # Builds Worker bundle + optimized client static assets</pre>
+          </div>
+        </section>
+
+        <!-- 4. SELF-HOSTING ON CLOUDFLARE -->
+        <section id="self-hosting" class="doc-section">
+          <div class="section-kicker">04 · Production Deployment</div>
+          <h2>Self-Host on Cloudflare Workers + D1</h2>
+          <p>
+            Follow these six steps to publish your own private HivePulse instance at <code>https://hivepulse.your-subdomain.workers.dev</code> (or your own custom domain).
+          </p>
+
+          <div class="step-row">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <h3>Install and authenticate the Cloudflare CLI</h3>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>bash</span>
+                  <button class="copy-btn" data-copy>Copy</button>
+                </div>
+                <pre>npm install -g cf
+cf auth login</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <h3>Create your production D1 SQLite database</h3>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>bash</span>
+                  <button class="copy-btn" data-copy>Copy</button>
+                </div>
+                <pre>cf d1 create hivepulse-db</pre>
+              </div>
+              <p>Copy the returned <strong>database UUID</strong>.</p>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <h3>Update <code>cloudflare.config.ts</code> with your D1 ID</h3>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>cloudflare.config.ts</span>
+                  <button class="copy-btn" data-copy>Copy</button>
+                </div>
+                <pre>env: {
+  DB: {
+    type: "d1",
+    name: "hivepulse-db",
+    id: "PASTE-YOUR-D1-DATABASE-UUID-HERE",
+  },
+},</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <h3>Apply the SQL schema to remote D1</h3>
+              <p>Run the schema in <code>migrations/0001_initial.sql</code> against your remote D1 database (via CLI or the Cloudflare Dashboard D1 Console):</p>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>bash</span>
+                  <button class="copy-btn" data-copy>Copy</button>
+                </div>
+                <pre>npx wrangler d1 migrations apply hivepulse-db --remote</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <h3>Build and deploy</h3>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>bash</span>
+                  <button class="copy-btn" data-copy>Copy</button>
+                </div>
+                <pre>npm run build
+cf deploy</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">6</div>
+            <div class="step-body">
+              <h3>Generate your first API key &amp; lock down the dashboard</h3>
+              <ol>
+                <li>Open your newly deployed URL and go to the <strong>API &amp; Keys</strong> tab.</li>
+                <li>Create a key (e.g. <code>Field LoRaWAN Gateway</code>) and store the <code>hp_live_...</code> token safely. Once at least one key exists, <code>POST /api/v1/ingest</code> requires a valid <code>X-API-Key</code> header.</li>
+                <li><em>Recommended for private operations:</em> Place your dashboard domain behind <strong>Cloudflare Access (Zero Trust)</strong> (free up to 50 users) with a bypass rule for <code>/api/v1/ingest</code> so your field sensors authenticate via <code>X-API-Key</code> while your dashboard requires your email login.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="callout callout-amber">
+            <strong>Replacing Demo Data with Your Real Apiaries:</strong> Once you've confirmed everything works, run <code>DELETE FROM telemetry; DELETE FROM hives; DELETE FROM yards;</code> in your D1 console, then register your real orchard blocks in the <strong>Yard Map</strong> tab before uploading sensor data.
+          </div>
+        </section>
+
+        <!-- 5. CONNECTING HARDWARE -->
+        <section id="hardware" class="doc-section">
+          <div class="section-kicker">05 · Hardware Integration</div>
+          <h2>Connect Real Hive Sensors &amp; Exports</h2>
+          <p>
+            Choose the hardware or export workflow you already use — no proprietary bridge boxes required.
+          </p>
+
+          <div class="hw-tabs" role="tablist">
+            <button class="hw-tab active" data-hw="broodminder">BroodMinder CSV</button>
+            <button class="hw-tab" data-hw="lorawan">LoRaWAN / TTN Webhook</button>
+            <button class="hw-tab" data-hw="esp32">DIY ESP32 + HX711</button>
+            <button class="hw-tab" data-hw="generic-csv">Generic CSV</button>
+          </div>
+
+          <!-- BroodMinder -->
+          <div data-hw-panel="broodminder">
+            <p>
+              Export CSV logs from MyBroodMinder and drop them into the <strong>CSV &amp; Webhook</strong> tab (or automate via <code>curl</code>). HivePulse detects <code>Timestamp_UTC</code>, <code>Device_ID</code>, <code>Weight_lbs</code>, and <code>Temperature_F</code> automatically and converts imperial units to metric.
+            </p>
+            <div class="code-block">
+              <div class="code-head">
+                <span>bash — Upload a BroodMinder export</span>
+                <button class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre>curl -X POST "https://YOUR_WORKER_URL/api/v1/ingest/csv?yard_id=yard-sunraysia-almond" \
+  -H "Content-Type: text/csv" \
+  --data-binary @my-broodminder-export.csv</pre>
+            </div>
+          </div>
+
+          <!-- LoRaWAN -->
+          <div data-hw-panel="lorawan" class="hidden">
+            <p>
+              In <strong>The Things Network (TTN)</strong>, ChirpStack, or any MQTT-to-HTTP bridge, configure a webhook pointing at <code>POST /api/v1/ingest</code> with your <code>X-API-Key</code> header. Batch arrays up to 500 readings are also supported via <code>{"readings": [...]}</code>.
+            </p>
+            <div class="code-block">
+              <div class="code-head">
+                <span>bash — Single JSON reading webhook</span>
+                <button class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre>curl -X POST "https://YOUR_WORKER_URL/api/v1/ingest" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: hp_live_your_key_here" \
+  -d '{
+    "hive_id": "HIVE-AL-01",
+    "recorded_at": "2026-12-15T11:30:00Z",
+    "weight_kg": 44.6,
+    "brood_temp_c": 35.1,
+    "ambient_temp_c": 23.4,
+    "humidity_pct": 54.0,
+    "wind_kmh": 9.5,
+    "rain_mm": 0,
+    "source": "lorawan"
+  }'</pre>
+            </div>
+          </div>
+
+          <!-- ESP32 -->
+          <div data-hw-panel="esp32" class="hidden">
+            <p>
+              Running a solar-powered <strong>ESP32 + HX711 load-cell scale + DS18B20 brood probe</strong>? Wake from deep sleep every 1–3 hours and POST directly to your Worker:
+            </p>
+            <div class="code-block">
+              <div class="code-head">
+                <span>Arduino / ESP32 (C++)</span>
+                <button class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre>#include &lt;WiFi.h&gt;
+#include &lt;HTTPClient.h&gt;
+
+const char* ENDPOINT = "https://YOUR_WORKER_URL/api/v1/ingest";
+const char* API_KEY  = "hp_live_your_key_here";
+
+void sendHiveReading(float weightKg, float broodC, float ambientC, float rh) {
+  HTTPClient http;
+  http.begin(ENDPOINT);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-API-Key", API_KEY);
+
+  String body = "{\"hive_id\":\"HIVE-ESP32-01\","
+                "\"weight_kg\":" + String(weightKg, 2) + ","
+                "\"brood_temp_c\":" + String(broodC, 2) + ","
+                "\"ambient_temp_c\":" + String(ambientC, 1) + ","
+                "\"humidity_pct\":" + String(rh, 1) + ","
+                "\"source\":\"esp32\"}";
+
+  int status = http.POST(body);
+  Serial.printf("HivePulse HTTP %d\n", status);
+  http.end();
+}</pre>
+            </div>
+          </div>
+
+          <!-- Generic CSV -->
+          <div data-hw-panel="generic-csv" class="hidden">
+            <p>
+              Format any spreadsheet export with the standard metric headers below (only <code>recorded_at</code> plus at least one sensor column is required):
+            </p>
+            <div class="code-block">
+              <div class="code-head">
+                <span>generic-hive-log.csv</span>
+                <button class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre>recorded_at,hive_id,weight_kg,brood_temp_c,ambient_temp_c,humidity_pct,wind_kmh,rain_mm
+2026-12-15T06:00:00Z,HIVE-01,42.30,35.10,19.4,56.0,8.5,0
+2026-12-15T09:00:00Z,HIVE-01,42.05,35.20,23.1,51.0,11.2,0
+2026-12-15T12:00:00Z,HIVE-01,42.65,35.15,25.8,48.0,10.1,0</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. BIOLOGICAL MODELS -->
+        <section id="biology" class="doc-section">
+          <div class="section-kicker">06 · Biological Models</div>
+          <h2>Apiculture Thresholds &amp; Calculations</h2>
+          <p>
+            All biological scoring lives in <code>src/shared/analytics.ts</code> so you can audit or tune thresholds for your local climate, race of bees, or crop pollination standards.
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Biological Signal</th>
+                  <th>Model / Thresholds</th>
+                  <th>Alerts &amp; Interpretation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Brood Thermoregulation</strong></td>
+                  <td>Optimal band <code>33.5–36.5 °C</code>; checks 24h average and 48h % in-band.</td>
+                  <td><code>CHILLED_BROOD</code> (&lt;32.0 °C sustained — queen loss/collapse), <code>OVERHEATING</code> (&gt;38.2 °C), <code>BROOD_INSTABILITY</code> (&lt;70% in band).</td>
+                </tr>
+                <tr>
+                  <td><strong>Nectar Flow &amp; Dearth</strong></td>
+                  <td>Daily median weight slope over recent days (filters out rain and midday forager departure dips).</td>
+                  <td><code>nectar_flow</code> (≥ +0.25 kg/d), <code>DEARTH_RISK</code> (≤ −0.22 kg/d sustained).</td>
+                </tr>
+                <tr>
+                  <td><strong>Swarm / Theft Detection</strong></td>
+                  <td>Evaluates consecutive scale readings ≤ 3.5 hours apart.</td>
+                  <td><code>SWARM_SUSPECTED</code> (1.2–5.0 kg persistent drop), <code>THEFT_OR_KNOCKDOWN</code> (≥ 5.0 kg sudden drop).</td>
+                </tr>
+                <tr>
+                  <td><strong>Varroa Mite Forecast</strong></td>
+                  <td>Exponential brood-cycle doubling (~32 days) from last treatment date &amp; baseline alcohol-wash %.</td>
+                  <td><code>VARROA_ELEVATED</code> (≥ 2.0 mites/100 bees), <code>VARROA_CRITICAL</code> (≥ 3.0%).</td>
+                </tr>
+                <tr>
+                  <td><strong>Effective Pollination Hours</strong></td>
+                  <td>Daylight hours with <code>temp ≥ 12 °C</code> (peak 18–34 °C), <code>wind &lt; 30 km/h</code>, <code>rain &lt; 0.5 mm/h</code> × colony strength (<code>frames / 8</code>).</td>
+                  <td>Drives Orchard Contract Fulfillment % and audit grade (<em>Verified Strong</em>, <em>Meets Standard</em>, <em>Needs Inspection</em>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 7. REST API REFERENCE -->
+        <section id="api-reference" class="doc-section">
+          <div class="section-kicker">07 · REST API Reference</div>
+          <h2>Endpoints</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Endpoint</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>GET</code></td>
+                  <td><code>/api/v1/health</code></td>
+                  <td>Service status and row counts across yards, hives, and telemetry</td>
+                </tr>
+                <tr>
+                  <td><code>GET / POST</code></td>
+                  <td><code>/api/v1/yards</code></td>
+                  <td>List yard summaries with health/contract KPIs, or register a new orchard yard</td>
+                </tr>
+                <tr>
+                  <td><code>GET</code></td>
+                  <td><code>/api/v1/yards/:id/report</code></td>
+                  <td>Generate live Orchard Bloom Proof-of-Service Report (Open-Meteo + telemetry)</td>
+                </tr>
+                <tr>
+                  <td><code>GET / POST</code></td>
+                  <td><code>/api/v1/hives</code></td>
+                  <td>List monitored hives (filterable via <code>?yard_id=...</code>) or create/update a hive</td>
+                </tr>
+                <tr>
+                  <td><code>GET</code></td>
+                  <td><code>/api/v1/hives/:id/telemetry</code></td>
+                  <td>Full time-series readings + live biological summary for a single hive</td>
+                </tr>
+                <tr>
+                  <td><code>POST</code></td>
+                  <td><code>/api/v1/ingest</code></td>
+                  <td>Ingest single or batch JSON telemetry readings (enforces <code>X-API-Key</code> once keys exist)</td>
+                </tr>
+                <tr>
+                  <td><code>POST</code></td>
+                  <td><code>/api/v1/ingest/csv</code></td>
+                  <td>Upload Generic or BroodMinder CSV logs (optional <code>?yard_id=...&amp;hive_id=...</code>)</td>
+                </tr>
+                <tr>
+                  <td><code>GET / POST / DELETE</code></td>
+                  <td><code>/api/v1/keys</code></td>
+                  <td>Create and revoke SHA-256 hashed webhook API keys</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 8. BLOOM REPORTS -->
+        <section id="bloom-reports" class="doc-section">
+          <div class="section-kicker">08 · Orchard Audits</div>
+          <h2>Generating Grower Proof-of-Service PDFs</h2>
+          <p>
+            Orchard growers paying $180–$300+ per hive want confidence they received strong, active colonies rather than weak boxes. In your self-hosted HivePulse dashboard:
+          </p>
+          <ol>
+            <li>Register the orchard block in <strong>Yard Map</strong> with exact GPS coordinates, contracted hive count, bloom dates, and target flight hours.</li>
+            <li>Place 2–4 sentinel scales/temp probes in the block and stream readings (or upload CSVs mid-bloom).</li>
+            <li>Open the <strong>Bloom Report</strong> tab, select the orchard, and click <strong>Export / Print PDF</strong>. The built-in print stylesheet strips all dashboard chrome and formats a clean, dated audit you can attach directly to your pollination invoice.</li>
+          </ol>
+        </section>
+
+        <!-- 9. FAQ -->
+        <section id="faq" class="doc-section">
+          <div class="section-kicker">09 · Troubleshooting &amp; FAQ</div>
+          <h2>Common Questions</h2>
+
+          <h3>Why doesn't this GitHub Pages site save my hives?</h3>
+          <p>
+            GitHub Pages only serves static HTML/CSS/JS files. HivePulse requires a SQLite database (Cloudflare D1) and a serverless API (Cloudflare Workers) to store sensor streams and fetch Open-Meteo weather. Deploying your own copy using <a href="#self-hosting">Section 4</a> takes about 5 minutes and keeps your apiary locations completely private.
+          </p>
+
+          <h3>What happens if Open-Meteo is unreachable during a Bloom Report?</h3>
+          <p>
+            HivePulse automatically falls back to the ambient temperature, wind, and rain readings stored in your hive telemetry table and marks <code>weatherSource: "telemetry-fallback"</code> on the report so audits never fail offline.
+          </p>
+
+          <h3>Can I customize the biological thresholds?</h3>
+          <p>
+            Yes — edit the constants in <code>src/shared/analytics.ts</code> (e.g., optimal brood band, swarm kg threshold, Varroa doubling days, or honeybee flight temperature cutoffs), run <code>npm test</code>, and redeploy with <code>cf deploy</code>.
+          </p>
+
+          <div class="callout callout-amber" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">
+            <div>
+              <strong>Finding HivePulse useful for your apiary?</strong>
+              <div style="font-size: 0.84rem; margin-top: 2px;">HivePulse is free and MIT open source. Tips help support ongoing maintenance and new sensor integrations.</div>
+            </div>
+            <a class="btn btn-kofi" href="https://ko-fi.com/phillip8232" target="_blank" rel="noreferrer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                <path d="M10 11.5c-.6-.8-2-.6-2 .5 0 1.2 2 2.5 2 2.5s2-1.3 2-2.5c0-1.1-1.4-1.3-2-.5Z" fill="currentColor" stroke="none" />
+              </svg>
+              Buy a Coffee on Ko-fi
+            </a>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <strong>HivePulse</strong> — Open-Source Commercial Pollination &amp; Hive Telemetry · MIT License ·
+      Built with Cloudflare Workers, Hono, D1 &amp; Open-Meteo ·
+      <a href="https://ko-fi.com/phillip8232" target="_blank" rel="noreferrer" style="font-weight: 600;">Support on Ko-fi</a>
+    </footer>
+
+    <script>
+      // Copy-to-clipboard for every code block
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pre = btn.closest(".code-block")?.querySelector("pre");
+          if (!pre) return;
+          try {
+            await navigator.clipboard.writeText(pre.textContent || "");
+            const old = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => (btn.textContent = old), 1600);
+          } catch {
+            btn.textContent = "Copy failed";
+          }
+        });
+      });
+
+      // Static hero preview tab switcher
+      document.querySelectorAll("[data-preview]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const key = tab.getAttribute("data-preview");
+          document.querySelectorAll("[data-preview]").forEach((t) => t.classList.toggle("active", t === tab));
+          document.querySelectorAll("[data-preview-panel]").forEach((panel) => {
+            panel.classList.toggle("hidden", panel.getAttribute("data-preview-panel") !== key);
+          });
+        });
+      });
+
+      // Hardware integration tab switcher
+      document.querySelectorAll("[data-hw]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const key = tab.getAttribute("data-hw");
+          document.querySelectorAll("[data-hw]").forEach((t) => t.classList.toggle("active", t === tab));
+          document.querySelectorAll("[data-hw-panel]").forEach((panel) => {
+            panel.classList.toggle("hidden", panel.getAttribute("data-hw-panel") !== key);
+          });
+        });
+      });
+
+      // Highlight active TOC item on scroll
+      const tocLinks = Array.from(document.querySelectorAll(".toc a"));
+      const sections = tocLinks
+        .map((a) => document.querySelector(a.getAttribute("href")))
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length) {
+        const obs = new IntersectionObserver(
+          (entries) => {
+            const visible = entries.find((e) => e.isIntersecting);
+            if (!visible) return;
+            const id = "#" + visible.target.id;
+            tocLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === id));
+          },
+          { rootMargin: "-20% 0px -65% 0px" }
+        );
+        sections.forEach((s) => obs.observe(s));
+      }
+    </script>
+  </body>
+</html>
