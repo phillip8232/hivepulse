@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://phillip8232.github.io/hivepulse/sitemap.xml

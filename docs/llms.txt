@@ -1,0 +1,24 @@
+# HivePulse — Open-Source Commercial Pollination & Hive Telemetry API
+
+> Self-hosted, hardware-agnostic beehive telemetry REST API and orchard pollination audit dashboard built with Cloudflare Workers, Hono, D1 (SQLite), React, and Vite. MIT Licensed.
+
+- Repository: https://github.com/phillip8232/hivepulse
+- Self-Hosting Guide: https://phillip8232.github.io/hivepulse/
+- License: MIT
+- Support: https://ko-fi.com/phillip8232
+
+## Key Capabilities
+- Ingest hive scale weight, brood-nest temperature, ambient weather, and humidity from BroodMinder CSV exports (auto-converts lbs -> kg and F -> C), Generic CSV, LoRaWAN / The Things Network webhooks, or DIY ESP32 + HX711 + DS18B20 sensors.
+- Biological analytics engine: brood-nest thermoregulation (33.5-36.5 C optimal band) with chilled-brood / queen-loss detection, median-filtered daily nectar flow vs. dearth alerts, rapid swarm & theft/knockdown drop detection, and Varroa destructor brood-cycle growth forecasting.
+- Orchard Bloom Proof-of-Service Audit Reports: fetches free hourly weather from Open-Meteo per yard GPS coordinates to compute Effective Pollination Flight Hours and export printable grower PDFs.
+- Runs privately on Cloudflare Workers + D1 free tier with SHA-256 hashed X-API-Key webhook authentication.
+
+## Main REST Endpoints
+- GET /api/v1/health
+- GET, POST /api/v1/yards
+- GET /api/v1/yards/:id/report
+- GET, POST /api/v1/hives
+- GET /api/v1/hives/:id/telemetry
+- POST /api/v1/ingest
+- POST /api/v1/ingest/csv
+- GET, POST, DELETE /api/v1/keys

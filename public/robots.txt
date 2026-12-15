@@ -1,0 +1,4 @@
+# Default robots.txt for private self-hosted HivePulse Worker instances
+# Prevents search engines from crawling private apiary telemetry APIs.
+User-agent: *
+Disallow: /api/
